@@ -2,12 +2,16 @@ package org.example.biomapa.presentation
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.NearMe
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,8 +24,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import org.osmdroid.events.MapEventsReceiver
@@ -40,6 +46,7 @@ actual fun LocationPickerCard(
     selectedLongitude: Double?,
     onLocationSelected: (latitude: Double, longitude: Double) -> Unit,
     modifier: Modifier,
+    erro: Boolean,
 ) {
     if (LocalInspectionMode.current) {
         MapPreviewPlaceholder(modifier)
@@ -72,6 +79,9 @@ actual fun LocationPickerCard(
         remember(selectedLatitude, selectedLongitude, currentLocation) {
             GeoPoint(selectedLatitude ?: currentLocation?.latitude ?: CampusCenter.latitude, selectedLongitude ?: currentLocation?.longitude ?: CampusCenter.longitude)
         }
+    val corMarcador = MaterialTheme.colorScheme.primary.toArgb()
+    val corContornoMarcador = MaterialTheme.colorScheme.surface.toArgb()
+    val iconeMarcador = remember(corMarcador, corContornoMarcador) { iconeDePlanta(context.resources, corMarcador, corContornoMarcador) }
     val mapView =
         remember {
             configureOsmdroid(context)
@@ -86,11 +96,15 @@ actual fun LocationPickerCard(
             }
         }
 
-    Card(
+    Surface(
         modifier = modifier,
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border =
+            BorderStroke(
+                width = if (erro) 2.dp else 1.dp,
+                color = if (erro) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant,
+            ),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             AndroidView(
@@ -146,7 +160,8 @@ actual fun LocationPickerCard(
                             Marker(view).apply {
                                 position = selectedPoint
                                 title = "Localização da planta"
-                                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                                icon = iconeMarcador
+                                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                             },
                         )
                     }
@@ -156,22 +171,25 @@ actual fun LocationPickerCard(
                 },
             )
 
-            Surface(
-                modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                tonalElevation = 2.dp,
-            ) {
+            val marcada = selectedLatitude != null && selectedLongitude != null
+            SeloDoMapa(modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)) {
+                Icon(
+                    imageVector = if (marcada) Icons.Outlined.CheckCircle else Icons.Outlined.NearMe,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp),
+                )
                 Text(
                     text =
-                        if (selectedLatitude != null && selectedLongitude != null) {
+                        if (marcada) {
                             "Localização marcada"
                         } else if (locationPermissionGranted) {
                             "Toque no mapa para marcar a planta perto de você"
                         } else {
                             "Permita a localização e toque no mapa para marcar"
                         },
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }

@@ -1,5 +1,6 @@
 package org.example.biomapa.presentation
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -25,11 +26,13 @@ actual fun LocationPickerCard(
     selectedLongitude: Double?,
     onLocationSelected: (latitude: Double, longitude: Double) -> Unit,
     modifier: Modifier,
+    erro: Boolean,
 ) {
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
+        colors = CardDefaults.cardColors(containerColor = LocalBioMapaColors.current.mapa),
+        border = if (erro) BorderStroke(2.dp, MaterialTheme.colorScheme.error) else null,
     ) {
         Box(modifier = Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {

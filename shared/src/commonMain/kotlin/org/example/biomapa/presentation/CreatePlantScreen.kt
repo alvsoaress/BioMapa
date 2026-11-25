@@ -2,27 +2,45 @@
 
 package org.example.biomapa.presentation
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import org.jetbrains.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.example.biomapa.domain.model.Planta
 import org.example.biomapa.domain.repository.AuthRepository
 import org.example.biomapa.domain.repository.PlantaRepository
 import org.example.biomapa.domain.validacao.validarPlanta
+import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @Composable
 fun CreatePlantScreen(
@@ -54,41 +72,63 @@ fun CreatePlantScreen(
     val erroCoordenadas = erros.coordenadas.takeIf { algumCampoTocado }
     val erroPropriedades = erros.propriedades.takeIf { propriedadesTocadas }
 
+    val salvar: () -> Unit = {
+        coroutineScope.launch {
+            isLoading = true
+            message = null
+            try {
+                val currentUserId = authRepository.usuarioAtualId()
+                if (currentUserId == null) {
+                    message = "Erro: Usuário não autenticado."
+                    return@launch
+                }
+
+                val novaPlanta =
+                    Planta(
+                        userId = currentUserId,
+                        nome = nome,
+                        localizacao = localizacao,
+                        latitude = selectedLatitude,
+                        longitude = selectedLongitude,
+                        propriedadesMedicas = propriedades,
+                    )
+
+                plantaRepository.cadastrar(novaPlanta)
+                message = "Planta cadastrada com sucesso!"
+                onPlantCreated()
+            } catch (e: Exception) {
+                // e.message inclui a URL e os headers da requisição, com o token de acesso.
+                message = "Erro: não foi possível salvar a planta. Verifique sua conexão e tente novamente."
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
     Column(
         modifier =
             Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(modifier = Modifier.widthIn(max = LarguraMaximaConteudo).fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "Nova Descoberta \uD83C\uDF3F",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                )
-                actions()
-            }
-            Text(
-                text = "Preencha os dados da planta que você encontrou.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Column(
+            modifier = Modifier.widthIn(max = LarguraMaximaConteudo).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            CabecalhoNovaDescoberta(actions = actions)
 
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Card(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.secondaryContainer,
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
                     BioMapaTextField(
                         value = nome,
                         onValueChange = {
@@ -96,11 +136,10 @@ fun CreatePlantScreen(
                             nomeTocado = true
                         },
                         label = "Nome da Planta (Popular ou Científico)",
+                        placeholder = "Ex: Boldo, Erva-cidreira…",
                         isError = erroNome != null,
                         supportingText = erroNome,
                     )
-
-                    Spacer(modifier = Modifier.height(16.dp))
 
                     BioMapaTextField(
                         value = localizacao,
@@ -109,32 +148,35 @@ fun CreatePlantScreen(
                             localizacaoTocada = true
                         },
                         label = "Referência da localização (Ex: Perto da Biblioteca)",
-                        leadingIcon = { Icon(Icons.Default.LocationOn, contentDescription = null) },
+                        placeholder = "Ex: Perto da Biblioteca",
+                        leadingIcon = { Icon(Icons.Outlined.Place, contentDescription = null) },
+                        singleLine = false,
+                        maxLines = 3,
                         isError = erroLocalizacao != null,
                         supportingText = erroLocalizacao,
                     )
 
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    LocationPickerCard(
-                        selectedLatitude = selectedLatitude,
-                        selectedLongitude = selectedLongitude,
-                        onLocationSelected = { latitude, longitude ->
-                            selectedLatitude = latitude
-                            selectedLongitude = longitude
-                        },
-                        modifier = Modifier.fillMaxWidth().height(240.dp),
-                    )
-                    if (erroCoordenadas != null) {
-                        Text(
-                            text = erroCoordenadas,
-                            modifier = Modifier.padding(start = 16.dp, top = 4.dp),
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
+                    Column {
+                        RotuloDeCampo(texto = "Localização no mapa", erro = erroCoordenadas != null)
+                        LocationPickerCard(
+                            selectedLatitude = selectedLatitude,
+                            selectedLongitude = selectedLongitude,
+                            onLocationSelected = { latitude, longitude ->
+                                selectedLatitude = latitude
+                                selectedLongitude = longitude
+                            },
+                            modifier = Modifier.fillMaxWidth().height(260.dp),
+                            erro = erroCoordenadas != null,
                         )
+                        if (erroCoordenadas != null) {
+                            Text(
+                                text = erroCoordenadas,
+                                modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                     }
-
-                    Spacer(modifier = Modifier.height(16.dp))
 
                     BioMapaTextField(
                         value = propriedades,
@@ -143,7 +185,8 @@ fun CreatePlantScreen(
                             propriedadesTocadas = true
                         },
                         label = "Propriedades Médicas e Usos",
-                        leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
+                        placeholder = "Ex: auxilia na digestão, calmante leve, anti-inflamatória…",
+                        leadingIcon = { Icon(Icons.Outlined.Info, contentDescription = null) },
                         singleLine = false,
                         minLines = 4,
                         maxLines = 6,
@@ -153,69 +196,35 @@ fun CreatePlantScreen(
                 }
             }
 
-            if (message != null) {
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = message!!,
-                    color = if (message!!.startsWith("Erro")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Medium,
-                )
+            message?.let { texto ->
+                FaixaDeStatus(texto = texto.removePrefix("Erro: "), erro = texto.startsWith("Erro"))
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
-
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedButton(
+                BotaoSecundario(
                     onClick = onBack,
                     enabled = !isLoading,
-                    modifier = Modifier.weight(1f).height(50.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
-                    Text("Cancelar")
+                    ConteudoBotao("Cancelar")
                 }
 
-                Button(
-                    onClick = {
-                        coroutineScope.launch {
-                            isLoading = true
-                            message = null
-                            try {
-                                val currentUserId = authRepository.usuarioAtualId()
-                                if (currentUserId == null) {
-                                    message = "Erro: Usuário não autenticado."
-                                    return@launch
-                                }
-
-                                val novaPlanta =
-                                    Planta(
-                                        userId = currentUserId,
-                                        nome = nome,
-                                        localizacao = localizacao,
-                                        latitude = selectedLatitude,
-                                        longitude = selectedLongitude,
-                                        propriedadesMedicas = propriedades,
-                                    )
-
-                                plantaRepository.cadastrar(novaPlanta)
-                                message = "Planta cadastrada com sucesso!"
-                                onPlantCreated()
-                            } catch (e: Exception) {
-                                // e.message inclui a URL e os headers da requisição, com o token de acesso.
-                                message = "Não foi possível salvar a planta. Verifique sua conexão e tente novamente."
-                            } finally {
-                                isLoading = false
-                            }
-                        }
-                    },
-                    modifier = Modifier.weight(1f).height(50.dp),
+                BotaoPrincipal(
+                    onClick = salvar,
+                    modifier = Modifier.weight(1f),
                     enabled = !isLoading && erros.valido,
                 ) {
                     if (isLoading) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp), color = MaterialTheme.colorScheme.onPrimary)
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            strokeWidth = 2.5.dp,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
                     } else {
-                        Text("Salvar")
+                        ConteudoBotao("Salvar", Icons.Outlined.Check)
                     }
                 }
             }
@@ -223,11 +232,36 @@ fun CreatePlantScreen(
     }
 }
 
+@Composable
+private fun CabecalhoNovaDescoberta(actions: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Sobretitulo(texto = "Registro de campo")
+                Text(
+                    text = "Nova Descoberta 🌿",
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() },
+                )
+            }
+            actions()
+        }
+        Text(
+            text = "Preencha os dados da planta que você encontrou.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 @Preview
 @Composable
 fun CreatePlantScreenPreview() {
     BioMapaTheme {
-        Surface {
+        Surface(color = MaterialTheme.colorScheme.background) {
             CreatePlantScreen(
                 plantaRepository = PlantaRepositoryPreview,
                 authRepository = AuthRepositoryPreview,

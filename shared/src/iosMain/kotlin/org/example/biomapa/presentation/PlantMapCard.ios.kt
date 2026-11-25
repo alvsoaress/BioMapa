@@ -18,6 +18,7 @@ actual fun PlantMapCard(
     plantas: List<Planta>,
     onPlantClick: (Int) -> Unit,
     modifier: Modifier,
+    mostrarMinhaLocalizacao: Boolean,
 ) {
     IosFallbackPlantMapCard(plantas = plantas, modifier = modifier)
 }

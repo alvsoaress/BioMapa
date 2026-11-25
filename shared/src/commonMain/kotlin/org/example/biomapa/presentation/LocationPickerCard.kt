@@ -9,4 +9,5 @@ expect fun LocationPickerCard(
     selectedLongitude: Double?,
     onLocationSelected: (latitude: Double, longitude: Double) -> Unit,
     modifier: Modifier = Modifier,
+    erro: Boolean = false,
 )
