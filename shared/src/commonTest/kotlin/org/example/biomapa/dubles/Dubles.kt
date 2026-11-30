@@ -68,7 +68,7 @@ class AuthRepositoryFalso(
     var saiu = false
         private set
 
-    override fun estaLogado() = logado
+    override suspend fun estaLogado() = logado
 
     override fun usuarioAtualId(): String? = "u1".takeIf { logado }
 

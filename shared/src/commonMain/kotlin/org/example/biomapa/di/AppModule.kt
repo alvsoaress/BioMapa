@@ -18,6 +18,7 @@ import org.example.biomapa.presentation.AuthViewModel
 import org.example.biomapa.presentation.CadastroViewModel
 import org.example.biomapa.presentation.DetalheViewModel
 import org.example.biomapa.presentation.HomeViewModel
+import org.example.biomapa.presentation.SessaoViewModel
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
@@ -52,6 +53,7 @@ val apresentacaoModule: Module =
         viewModelOf(::HomeViewModel)
         viewModelOf(::CadastroViewModel)
         viewModelOf(::AuthViewModel)
+        viewModelOf(::SessaoViewModel)
         viewModel { (plantaId: Int) -> DetalheViewModel(plantaId, get()) }
     }
 

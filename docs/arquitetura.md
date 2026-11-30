@@ -91,6 +91,14 @@ O que precisa sobreviver ao fechamento do app é a última lista recebida do bac
 
 As plantas passam pelo Ktor Client chamando o PostgREST do Supabase (`/rest/v1/plantas`). Assim controlamos o DTO, o `expectSuccess`, o `ignoreUnknownKeys` e, principalmente, a tradução das exceções em falhas com nome. Com o `postgrest-kt`, todas as falhas chegavam como exceções da biblioteca, e a tela não sabia distinguir "sem rede" de "servidor recusou". O login continua com o `gotrue-kt`, que cuida da sessão e da renovação do token. O token da sessão vai no cabeçalho `Authorization` das chamadas do Ktor.
 
+## Login e regras de acesso
+
+A sessão do Supabase fica salva no aparelho. Ao abrir, o `SessaoViewModel` espera essa sessão ser restaurada (`awaitInitialization`) e só então escolhe a primeira tela: login ou Home. Sem isso, o app pediria login a cada abertura, e não abriria sem rede.
+
+Sem rede, uma sessão salva com token vencido continua valendo (`SessionStatus.NetworkError`), e a Home abre com a cópia local. Sair apaga a sessão local mesmo sem conseguir avisar o servidor.
+
+No banco, as regras de RLS (`supabase/migrations/20261130000000_politicas_plantas.sql`) deixam quem está logado ler todas as plantas, mas cadastrar só em seu próprio nome (`auth.uid() = user_id`). A chave anon que vai dentro do app, sozinha, não lê nem grava nada.
+
 ## Testes
 
 | Onde | O quê |
@@ -99,4 +107,4 @@ As plantas passam pelo Ktor Client chamando o PostgREST do Supabase (`/rest/v1/p
 | `commonTest/data` | `PlantaRepositoryImpl` com `MockEngine`: conversão do DTO, 500, JSON inválido, sem conexão com e sem cópia local |
 | `commonTest/di` | Os módulos Koin montam os repositórios e os ViewModels |
 | `jvmTest/data/local` | DataStore real em pasta temporária: o que foi guardado sobrevive a "reabrir o app" |
-| `jvmTest/presentation` | Interface com `runComposeUiTest`: Home (sucesso, vazio, erros, desatualizada, carregando), cadastro inválido e válido, detalhe com erro, navegação da Home para o detalhe |
+| `jvmTest/presentation` | Interface com `runComposeUiTest`: Home (sucesso, vazio, erros, desatualizada, carregando), cadastro inválido e válido, detalhe com erro, login levando à Home, navegação da Home para o detalhe |
