@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -50,8 +49,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,18 +62,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
-import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.example.biomapa.domain.model.Planta
 import org.example.biomapa.domain.repository.AuthRepository
-import org.example.biomapa.domain.repository.PlantaRepository
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 @Serializable
 object AuthRoute
@@ -97,10 +95,7 @@ enum class ThemeMode {
 }
 
 @Composable
-fun App(
-    authRepository: AuthRepository = koinInject(),
-    plantaRepository: PlantaRepository = koinInject(),
-) {
+fun App(authRepository: AuthRepository = koinInject()) {
     var themeMode by remember { mutableStateOf(ThemeMode.SYSTEM) }
 
     val isDarkTheme =
@@ -131,20 +126,18 @@ fun App(
             }
 
             Box(modifier = Modifier.fillMaxSize()) {
-                var isLoggedIn by remember { mutableStateOf(authRepository.estaLogado()) }
+                // Lido uma vez: depois disso, quem decide a tela é a navegação.
+                val destinoInicial: Any = remember { if (authRepository.estaLogado()) HomeRoute else AuthRoute }
 
                 val navController = rememberNavController()
 
                 NavHost(
                     navController = navController,
-                    startDestination = if (isLoggedIn) HomeRoute else AuthRoute,
+                    startDestination = destinoInicial,
                 ) {
                     composable<AuthRoute> {
                         AuthScreen(
-                            authRepository = authRepository,
                             onAuthSuccess = {
-                                isLoggedIn = true
-
                                 navController.navigate(HomeRoute) {
                                     popUpTo(AuthRoute) { inclusive = true }
                                 }
@@ -155,8 +148,6 @@ fun App(
 
                     composable<HomeRoute> {
                         HomeScreen(
-                            plantaRepository = plantaRepository,
-                            authRepository = authRepository,
                             onCreatePlantClick = {
                                 navController.navigate(CreatePlantRoute)
                             },
@@ -164,8 +155,6 @@ fun App(
                                 navController.navigate(DetalhePlantaRoute(plantaId))
                             },
                             onLogoutClick = {
-                                isLoggedIn = false
-
                                 navController.navigate(AuthRoute) {
                                     popUpTo(HomeRoute) { inclusive = true }
                                 }
@@ -176,8 +165,6 @@ fun App(
 
                     composable<CreatePlantRoute> {
                         CreatePlantScreen(
-                            plantaRepository = plantaRepository,
-                            authRepository = authRepository,
                             onPlantCreated = {
                                 navController.popBackStack()
                             },
@@ -193,8 +180,7 @@ fun App(
                     ) { backStackEntry ->
                         val route = backStackEntry.toRoute<DetalhePlantaRoute>()
                         DetalhePlantaScreen(
-                            plantaRepository = plantaRepository,
-                            plantaId = route.plantaId,
+                            viewModel = koinViewModel<DetalheViewModel> { parametersOf(route.plantaId) },
                             onBack = { navController.popBackStack() },
                             actions = themeToggle,
                         )
@@ -245,44 +231,41 @@ fun BotaoRedondo(
 
 @Composable
 fun HomeScreen(
-    plantaRepository: PlantaRepository,
-    authRepository: AuthRepository,
     onCreatePlantClick: () -> Unit,
     onPlantClick: (Int) -> Unit,
     onLogoutClick: () -> Unit,
     actions: @Composable () -> Unit = {},
+    viewModel: HomeViewModel = koinViewModel(),
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    var plantas by remember { mutableStateOf<List<Planta>>(emptyList()) }
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
 
-    LaunchedEffect(Unit) {
-        plantas = runCatching { plantaRepository.listar() }.getOrElse { emptyList() }
-    }
+    // Roda ao entrar na Home e ao voltar do cadastro, para a planta nova aparecer.
+    LaunchedEffect(viewModel) { viewModel.carregar() }
 
     HomeContent(
-        plantas = plantas,
+        estado = estado,
+        onBuscaChange = viewModel::alterarBusca,
+        onTentarDeNovo = viewModel::tentarDeNovo,
         onCreatePlantClick = onCreatePlantClick,
         onPlantClick = onPlantClick,
-        onLogoutClick = {
-            coroutineScope.launch {
-                authRepository.sair()
-                onLogoutClick()
-            }
-        },
+        onLogoutClick = { viewModel.sair(aoSair = onLogoutClick) },
         actions = actions,
     )
 }
 
 @Composable
 fun HomeContent(
-    plantas: List<Planta>,
+    estado: HomeEstado,
+    onBuscaChange: (String) -> Unit,
+    onTentarDeNovo: () -> Unit,
     onCreatePlantClick: () -> Unit,
     onPlantClick: (Int) -> Unit,
     onLogoutClick: () -> Unit,
     actions: @Composable () -> Unit = {},
 ) {
-    var busca by rememberSaveable { mutableStateOf("") }
-    val plantasVisiveis = filtrarPlantas(plantas, busca)
+    val busca = estado.busca
+    val plantasVisiveis = estado.plantasVisiveis
+    val totalDePlantas = (estado.lista as? EstadoDaLista.Sucesso)?.plantas?.size ?: 0
 
     // O layout depende da largura da janela, não da orientação nem do tipo de aparelho.
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -303,7 +286,7 @@ fun HomeContent(
                     onPlantClick = onPlantClick,
                     modifier = Modifier.fillMaxWidth().height(340.dp),
                 )
-                CampoBusca(busca = busca, onBuscaChange = { busca = it })
+                CampoBusca(busca = busca, onBuscaChange = onBuscaChange)
                 BotaoPrincipal(onClick = onCreatePlantClick, modifier = Modifier.fillMaxWidth()) {
                     ConteudoBotao("Registrar Nova Planta", Icons.Default.Add)
                 }
@@ -312,7 +295,13 @@ fun HomeContent(
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 PlantListTitle(quantidade = plantasVisiveis.size)
-                ListaOuVazio(plantas = plantasVisiveis, busca = busca, onPlantClick = onPlantClick)
+                SecaoDaLista(
+                    lista = estado.lista,
+                    busca = busca,
+                    plantasVisiveis = plantasVisiveis,
+                    onTentarDeNovo = onTentarDeNovo,
+                    onPlantClick = onPlantClick,
+                )
             }
         } else {
             Row(
@@ -331,7 +320,7 @@ fun HomeContent(
                     item { MarcaCompacta(actions = actions) }
                     item { HomeHeader(actions = {}) }
                     item { HomeIntro() }
-                    item { CampoBusca(busca = busca, onBuscaChange = { busca = it }) }
+                    item { CampoBusca(busca = busca, onBuscaChange = onBuscaChange) }
                     item {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             BotaoPrincipal(onClick = onCreatePlantClick, modifier = Modifier.weight(1f)) {
@@ -343,37 +332,55 @@ fun HomeContent(
                         }
                     }
                     item { PlantListTitle(quantidade = plantasVisiveis.size) }
-                    if (plantasVisiveis.isEmpty()) {
-                        item { EmptyPlantList(busca = busca) }
-                    }
-                    items(plantasVisiveis, key = { it.id ?: it.hashCode() }) { planta ->
-                        PlantListItem(planta = planta, onPlantClick = onPlantClick)
+                    item {
+                        SecaoDaLista(
+                            lista = estado.lista,
+                            busca = busca,
+                            plantasVisiveis = plantasVisiveis,
+                            onTentarDeNovo = onTentarDeNovo,
+                            onPlantClick = onPlantClick,
+                        )
                     }
                     if (plantasVisiveis.isNotEmpty()) {
                         item { DicaDoMapa() }
                     }
-                    item { RodapeTelaLarga(quantidade = plantas.size) }
+                    item { RodapeTelaLarga(quantidade = totalDePlantas) }
                 }
             }
         }
     }
 }
 
+// Um ramo por estado, sem else: um estado novo em EstadoDaLista deixa de compilar até ser tratado aqui.
 @Composable
-private fun ListaOuVazio(
-    plantas: List<Planta>,
+private fun SecaoDaLista(
+    lista: EstadoDaLista,
     busca: String,
+    plantasVisiveis: List<Planta>,
+    onTentarDeNovo: () -> Unit,
     onPlantClick: (Int) -> Unit,
 ) {
-    if (plantas.isEmpty()) {
-        EmptyPlantList(busca = busca)
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        plantas.forEach { planta ->
-            PlantListItem(planta = planta, onPlantClick = onPlantClick)
-        }
+    when (lista) {
+        EstadoDaLista.Carregando -> IndicadorDeCarregamento(texto = "Carregando plantas")
+        EstadoDaLista.Vazio -> EmptyPlantList(busca = "")
+        is EstadoDaLista.Erro -> CartaoDeErro(erro = lista.erro, onTentarDeNovo = onTentarDeNovo)
+        is EstadoDaLista.Sucesso ->
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (lista.desatualizada) {
+                    FaixaDeStatus(texto = AVISO_DESATUALIZADA, erro = true)
+                }
+                if (plantasVisiveis.isEmpty()) {
+                    EmptyPlantList(busca = busca)
+                }
+                plantasVisiveis.forEach { planta ->
+                    PlantListItem(planta = planta, onPlantClick = onPlantClick)
+                }
+            }
     }
 }
+
+internal const val AVISO_DESATUALIZADA =
+    "Sem conexão: mostrando a última lista salva no aparelho. Ela pode estar desatualizada."
 
 @Composable
 private fun MarcaCompacta(actions: @Composable () -> Unit) {
@@ -626,7 +633,9 @@ fun HomeContentPreview() {
     BioMapaTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
             HomeContent(
-                plantas = PlantasDeExemplo,
+                estado = HomeEstado(lista = EstadoDaLista.Sucesso(PlantasDeExemplo)),
+                onBuscaChange = {},
+                onTentarDeNovo = {},
                 onCreatePlantClick = {},
                 onPlantClick = {},
                 onLogoutClick = {},
@@ -641,7 +650,9 @@ fun HomeContentVaziaPreview() {
     BioMapaTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
             HomeContent(
-                plantas = emptyList(),
+                estado = HomeEstado(lista = EstadoDaLista.Vazio),
+                onBuscaChange = {},
+                onTentarDeNovo = {},
                 onCreatePlantClick = {},
                 onPlantClick = {},
                 onLogoutClick = {},

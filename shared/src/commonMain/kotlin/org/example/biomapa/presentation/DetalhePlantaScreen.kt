@@ -34,49 +34,39 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.example.biomapa.domain.model.Planta
-import org.example.biomapa.domain.repository.PlantaRepository
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import kotlin.math.roundToInt
 
 @Composable
 fun DetalhePlantaScreen(
-    plantaRepository: PlantaRepository,
-    plantaId: Int,
+    viewModel: DetalheViewModel,
     onBack: () -> Unit,
     actions: @Composable () -> Unit = {},
 ) {
-    var planta by remember { mutableStateOf<Planta?>(null) }
-    var carregando by remember { mutableStateOf(true) }
-
-    LaunchedEffect(plantaId) {
-        planta = runCatching { plantaRepository.buscarPorId(plantaId) }.getOrNull()
-        carregando = false
-    }
-
-    DetalhePlantaContent(planta = planta, carregando = carregando, onBack = onBack, actions = actions)
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    DetalhePlantaContent(estado = estado, onBack = onBack, onTentarDeNovo = viewModel::tentarDeNovo, actions = actions)
 }
 
 @Composable
 fun DetalhePlantaContent(
-    planta: Planta?,
-    carregando: Boolean,
+    estado: EstadoDoDetalhe,
     onBack: () -> Unit,
+    onTentarDeNovo: () -> Unit,
     actions: @Composable () -> Unit = {},
 ) {
     Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -85,10 +75,16 @@ fun DetalhePlantaContent(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
-            when {
-                carregando -> EstadoCarregando()
-                planta == null -> EstadoNaoEncontrada(onBack = onBack)
-                else -> ConteudoDaPlanta(planta = planta)
+            when (estado) {
+                EstadoDoDetalhe.Carregando -> EstadoCarregando()
+                EstadoDoDetalhe.NaoEncontrada -> EstadoNaoEncontrada(onBack = onBack)
+                is EstadoDoDetalhe.Erro ->
+                    CartaoDeErro(
+                        erro = estado.erro,
+                        onTentarDeNovo = onTentarDeNovo,
+                        modifier = Modifier.widthIn(max = LarguraMaximaConteudo).padding(24.dp),
+                    )
+                is EstadoDoDetalhe.Sucesso -> ConteudoDaPlanta(planta = estado.planta)
             }
         }
     }
@@ -133,10 +129,14 @@ private fun EstadoCarregando() {
                     .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            CircularProgressIndicator(modifier = Modifier.size(26.dp), strokeWidth = 3.dp)
+            CircularProgressIndicator(
+                modifier = Modifier.size(26.dp).semantics { contentDescription = "Carregando planta" },
+                strokeWidth = 3.dp,
+            )
         }
         Text(
             text = "Carregando descoberta…",
+            modifier = Modifier.clearAndSetSemantics {},
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -327,8 +327,9 @@ fun DetalhePlantaScreenPreview() {
     BioMapaTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
             DetalhePlantaContent(
-                planta =
-                    Planta(
+                estado =
+                    EstadoDoDetalhe.Sucesso(
+                        Planta(
                         id = 1,
                         userId = PREVIEW_USER_ID,
                         nome = "Erva-cidreira",
@@ -339,8 +340,9 @@ fun DetalhePlantaScreenPreview() {
                             "Folhas aromáticas usadas em chá como calmante leve, para aliviar ansiedade, " +
                                 "insônia e desconforto estomacal. Também empregada como digestiva.",
                     ),
-                carregando = false,
+                    ),
                 onBack = {},
+                onTentarDeNovo = {},
             )
         }
     }

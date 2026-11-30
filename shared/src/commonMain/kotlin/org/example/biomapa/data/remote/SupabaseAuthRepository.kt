@@ -1,10 +1,13 @@
 package org.example.biomapa.data.remote
 
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.gotrue.providers.builtin.Email
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.coroutines.CancellationException
+import org.example.biomapa.domain.falha.FalhaDeDados
 import org.example.biomapa.domain.repository.AuthRepository
 
 // Enquanto o login não está pronto, o app entra direto com um usuário fixo de desenvolvimento.
@@ -23,9 +26,11 @@ class SupabaseAuthRepository(
         email: String,
         senha: String,
     ) {
-        client.auth.signInWith(Email) {
-            this.email = email
-            password = senha
+        traduzindoFalhasDaAuth {
+            client.auth.signInWith(Email) {
+                this.email = email
+                password = senha
+            }
         }
     }
 
@@ -35,14 +40,16 @@ class SupabaseAuthRepository(
         email: String,
         senha: String,
     ) {
-        client.auth.signUpWith(Email) {
-            this.email = email
-            password = senha
-            data =
-                buildJsonObject {
-                    put("nome", nome)
-                    put("sobrenome", sobrenome)
-                }
+        traduzindoFalhasDaAuth {
+            client.auth.signUpWith(Email) {
+                this.email = email
+                password = senha
+                data =
+                    buildJsonObject {
+                        put("nome", nome)
+                        put("sobrenome", sobrenome)
+                    }
+            }
         }
     }
 
@@ -50,5 +57,19 @@ class SupabaseAuthRepository(
         if (!bypassDev) {
             client.auth.signOut()
         }
+    }
+}
+
+// O Supabase lança RestException quando responde recusando; o resto é falha de rede.
+@Suppress("TooGenericExceptionCaught")
+private suspend fun traduzindoFalhasDaAuth(chamada: suspend () -> Unit) {
+    try {
+        chamada()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: RestException) {
+        throw FalhaDeDados.AutenticacaoRecusada(e)
+    } catch (e: Exception) {
+        throw FalhaDeDados.SemConexao(e)
     }
 }

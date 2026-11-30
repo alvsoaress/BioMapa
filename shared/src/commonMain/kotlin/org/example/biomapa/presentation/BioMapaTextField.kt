@@ -10,6 +10,9 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -33,11 +36,12 @@ fun BioMapaTextField(
     supportingText: String? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        RotuloDeCampo(texto = label, erro = isError)
+        // O rótulo fica fora do campo; o leitor de tela recebe o mesmo texto como descrição do campo.
+        RotuloDeCampo(texto = label, erro = isError, modifier = Modifier.clearAndSetSemantics {})
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
             placeholder = placeholder?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
             leadingIcon = leadingIcon,
             trailingIcon = trailingIcon,

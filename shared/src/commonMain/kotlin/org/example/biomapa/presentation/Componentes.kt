@@ -23,8 +23,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +41,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -340,5 +345,73 @@ fun CartaoEstadoVazio(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
+    }
+}
+
+// Indicador de carregamento com descrição para o leitor de tela (o texto visível não é lido duas vezes).
+@Composable
+fun IndicadorDeCarregamento(
+    texto: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(32.dp).semantics { contentDescription = texto },
+            strokeWidth = 3.dp,
+        )
+        Text(
+            text = "$texto…",
+            modifier = Modifier.clearAndSetSemantics {},
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+// Estado de erro: ícone conforme a falha, mensagem e o botão "Tentar de novo".
+@Composable
+fun CartaoDeErro(
+    erro: ErroDaTela,
+    onTentarDeNovo: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val icone =
+        when (erro.tipo) {
+            TipoDeErro.SEM_CONEXAO -> Icons.Outlined.CloudOff
+            TipoDeErro.RESPOSTA_INVALIDA -> Icons.Outlined.ErrorOutline
+        }
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.extraLarge)
+                .background(MaterialTheme.colorScheme.errorContainer)
+                .padding(horizontal = 24.dp, vertical = 28.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(icone, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(36.dp))
+        Text(
+            text = erro.titulo,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onErrorContainer,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Text(
+            text = erro.mensagem,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onErrorContainer,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        BotaoPrincipal(onClick = onTentarDeNovo) {
+            ConteudoBotao("Tentar de novo", Icons.Outlined.Refresh)
+        }
     }
 }

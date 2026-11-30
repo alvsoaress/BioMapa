@@ -1,5 +1,6 @@
 package org.example.biomapa.presentation
 
+import org.example.biomapa.domain.model.ListaDePlantas
 import org.example.biomapa.domain.model.Planta
 import org.example.biomapa.domain.repository.AuthRepository
 import org.example.biomapa.domain.repository.PlantaRepository
@@ -28,7 +29,7 @@ internal object AuthRepositoryPreview : AuthRepository {
 }
 
 internal object PlantaRepositoryPreview : PlantaRepository {
-    override suspend fun listar() = emptyList<Planta>()
+    override suspend fun listar() = ListaDePlantas(emptyList())
 
     override suspend fun buscarPorId(id: Int): Planta? = null
 

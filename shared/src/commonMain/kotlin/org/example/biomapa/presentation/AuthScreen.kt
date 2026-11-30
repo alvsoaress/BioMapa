@@ -36,7 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,38 +51,22 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
-import org.example.biomapa.domain.repository.AuthRepository
-import org.example.biomapa.domain.validacao.isEmailValid
-import org.example.biomapa.domain.validacao.isPasswordValid
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.ui.tooling.preview.Preview
+import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun AuthScreen(
-    authRepository: AuthRepository,
     onAuthSuccess: () -> Unit,
     actions: @Composable () -> Unit = {},
+    viewModel: AuthViewModel = koinViewModel(),
 ) {
-    var emailText by remember { mutableStateOf("") }
-    var passwordText by remember { mutableStateOf("") }
-    var isLoginMode by remember { mutableStateOf(true) }
-    var isLoading by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    val isLoginMode = estado.modoLogin
 
-    var nomeText by remember { mutableStateOf("") }
-    var sobrenomeText by remember { mutableStateOf("") }
-
-    val coroutineScope = rememberCoroutineScope()
-
-    val emailError = emailText.isNotBlank() && !isEmailValid(emailText)
-    val passwordError = passwordText.isNotBlank() && !isPasswordValid(passwordText)
-
-    val isFormValid =
-        if (isLoginMode) {
-            isEmailValid(emailText) && isPasswordValid(passwordText)
-        } else {
-            nomeText.isNotBlank() && sobrenomeText.isNotBlank() && isEmailValid(emailText) && isPasswordValid(passwordText)
-        }
+    LaunchedEffect(estado.autenticado) {
+        if (estado.autenticado) onAuthSuccess()
+    }
 
     Column(
         modifier =
@@ -132,16 +116,16 @@ fun AuthScreen(
                 if (!isLoginMode) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         BioMapaTextField(
-                            value = nomeText,
-                            onValueChange = { nomeText = it },
+                            value = estado.nome,
+                            onValueChange = viewModel::alterarNome,
                             label = "Nome",
                             placeholder = "Ana",
                             modifier = Modifier.weight(1f),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                         )
                         BioMapaTextField(
-                            value = sobrenomeText,
-                            onValueChange = { sobrenomeText = it },
+                            value = estado.sobrenome,
+                            onValueChange = viewModel::alterarSobrenome,
                             label = "Sobrenome",
                             placeholder = "Souza",
                             modifier = Modifier.weight(1f),
@@ -151,47 +135,30 @@ fun AuthScreen(
                 }
 
                 BioMapaTextField(
-                    value = emailText,
-                    onValueChange = { emailText = it },
+                    value = estado.email,
+                    onValueChange = viewModel::alterarEmail,
                     label = "E-mail acadêmico ou pessoal",
                     placeholder = "seu.nome@ufrn.br",
                     leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                    isError = emailError,
-                    supportingText = if (emailError) "Insira um e-mail válido (ex: teste@email.com)" else null,
+                    isError = estado.emailComErro,
+                    supportingText = if (estado.emailComErro) "Insira um e-mail válido (ex: teste@email.com)" else null,
                 )
 
                 CampoSenha(
-                    value = passwordText,
-                    onValueChange = { passwordText = it },
-                    isError = passwordError,
+                    value = estado.senha,
+                    onValueChange = viewModel::alterarSenha,
+                    isError = estado.senhaComErro,
                 )
 
-                errorMessage?.let { FaixaDeStatus(texto = it, erro = true) }
+                estado.erro?.let { FaixaDeStatus(texto = it, erro = true) }
 
                 BotaoPrincipal(
-                    onClick = {
-                        coroutineScope.launch {
-                            isLoading = true
-                            errorMessage = null
-                            try {
-                                if (isLoginMode) {
-                                    authRepository.entrar(emailText, passwordText)
-                                } else {
-                                    authRepository.criarConta(nomeText, sobrenomeText, emailText, passwordText)
-                                }
-                                onAuthSuccess()
-                            } catch (e: Exception) {
-                                errorMessage = "Falha: ${e.message}"
-                            } finally {
-                                isLoading = false
-                            }
-                        }
-                    },
+                    onClick = viewModel::enviar,
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isLoading && isFormValid,
+                    enabled = !estado.carregando && estado.formularioValido,
                 ) {
-                    if (isLoading) {
+                    if (estado.carregando) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(22.dp),
                             strokeWidth = 2.5.dp,
@@ -209,10 +176,7 @@ fun AuthScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        TextButton(onClick = {
-            isLoginMode = !isLoginMode
-            errorMessage = null
-        }) {
+        TextButton(onClick = viewModel::alternarModo) {
             Text(
                 text =
                     buildAnnotatedString {
@@ -269,7 +233,7 @@ private fun CampoSenha(
 fun AuthScreenPreview() {
     BioMapaTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
-            AuthScreen(authRepository = AuthRepositoryPreview, onAuthSuccess = {})
+            AuthScreen(onAuthSuccess = {}, viewModel = remember { AuthViewModel(AuthRepositoryPreview) })
         }
     }
 }
