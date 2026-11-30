@@ -1,5 +1,6 @@
 package org.example.biomapa.domain.repository
 
+// entrar e criarConta lançam FalhaDeDados (SemConexao ou AutenticacaoRecusada).
 interface AuthRepository {
     fun estaLogado(): Boolean
 

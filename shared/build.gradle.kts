@@ -80,6 +80,13 @@ kotlin {
             implementation(libs.compose.uiToolingPreview)          // ← androidx (Android)
             implementation(libs.compose.uiTooling)
             implementation("org.osmdroid:osmdroid-android:6.1.20")
+            implementation(libs.ktor.client.okhttp)
+        }
+        jvmMain.dependencies {
+            implementation(libs.ktor.client.cio)
+        }
+        iosMain.dependencies {
+            implementation(libs.ktor.client.darwin)
         }
         commonMain.dependencies {
             implementation(libs.compose.runtime)
@@ -100,19 +107,30 @@ kotlin {
 
             implementation("org.jetbrains.compose.material:material-icons-extended:1.7.3")
 
-            implementation("io.github.jan-tennert.supabase:postgrest-kt:2.6.1")
             implementation("io.github.jan-tennert.supabase:gotrue-kt:2.6.1")
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
 
-            implementation("io.ktor:ktor-client-core:2.3.8")
-            implementation("io.ktor:ktor-client-cio:2.3.8")
+            implementation(libs.ktor.client.core)
+            implementation(libs.ktor.client.contentNegotiation)
+            implementation(libs.ktor.serialization.json)
+
+            implementation(libs.datastore.preferences)
 
             implementation(libs.koin.core)
             implementation(libs.koin.compose)
+            implementation(libs.koin.coreViewmodel)
+            implementation(libs.koin.composeViewmodel)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.koin.test)
+            implementation(libs.kotlinx.coroutinesTest)
+            implementation(libs.turbine)
+            implementation(libs.ktor.client.mock)
+        }
+        jvmTest.dependencies {
+            implementation(libs.compose.uiTest)
+            implementation(compose.desktop.currentOs)
         }
     }
 }

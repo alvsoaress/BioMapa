@@ -24,85 +24,30 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
-import org.example.biomapa.domain.model.Planta
-import org.example.biomapa.domain.repository.AuthRepository
-import org.example.biomapa.domain.repository.PlantaRepository
-import org.example.biomapa.domain.validacao.validarPlanta
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.ui.tooling.preview.Preview
+import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun CreatePlantScreen(
-    plantaRepository: PlantaRepository,
-    authRepository: AuthRepository,
     onPlantCreated: () -> Unit,
     onBack: () -> Unit,
     actions: @Composable () -> Unit = {},
+    viewModel: CadastroViewModel = koinViewModel(),
 ) {
-    var nome by remember { mutableStateOf("") }
-    var localizacao by remember { mutableStateOf("") }
-    var selectedLatitude by remember { mutableStateOf<Double?>(null) }
-    var selectedLongitude by remember { mutableStateOf<Double?>(null) }
-    var propriedades by remember { mutableStateOf("") }
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
 
-    var isLoading by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
-
-    // O erro de um campo só aparece depois que a pessoa mexe nele; o Salvar fica desabilitado desde o início.
-    var nomeTocado by remember { mutableStateOf(false) }
-    var localizacaoTocada by remember { mutableStateOf(false) }
-    var propriedadesTocadas by remember { mutableStateOf(false) }
-    val algumCampoTocado = nomeTocado || localizacaoTocada || propriedadesTocadas
-
-    val coroutineScope = rememberCoroutineScope()
-    val erros = validarPlanta(nome, localizacao, selectedLatitude, selectedLongitude, propriedades)
-    val erroNome = erros.nome.takeIf { nomeTocado }
-    val erroLocalizacao = erros.localizacao.takeIf { localizacaoTocada }
-    val erroCoordenadas = erros.coordenadas.takeIf { algumCampoTocado }
-    val erroPropriedades = erros.propriedades.takeIf { propriedadesTocadas }
-
-    val salvar: () -> Unit = {
-        coroutineScope.launch {
-            isLoading = true
-            message = null
-            try {
-                val currentUserId = authRepository.usuarioAtualId()
-                if (currentUserId == null) {
-                    message = "Erro: Usuário não autenticado."
-                    return@launch
-                }
-
-                val novaPlanta =
-                    Planta(
-                        userId = currentUserId,
-                        nome = nome,
-                        localizacao = localizacao,
-                        latitude = selectedLatitude,
-                        longitude = selectedLongitude,
-                        propriedadesMedicas = propriedades,
-                    )
-
-                plantaRepository.cadastrar(novaPlanta)
-                message = "Planta cadastrada com sucesso!"
-                onPlantCreated()
-            } catch (e: Exception) {
-                // e.message inclui a URL e os headers da requisição, com o token de acesso.
-                message = "Erro: não foi possível salvar a planta. Verifique sua conexão e tente novamente."
-            } finally {
-                isLoading = false
-            }
-        }
+    LaunchedEffect(estado.salva) {
+        if (estado.salva) onPlantCreated()
     }
 
     Column(
@@ -130,41 +75,33 @@ fun CreatePlantScreen(
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
                     BioMapaTextField(
-                        value = nome,
-                        onValueChange = {
-                            nome = it
-                            nomeTocado = true
-                        },
+                        value = estado.nome,
+                        onValueChange = viewModel::alterarNome,
                         label = "Nome da Planta (Popular ou Científico)",
                         placeholder = "Ex: Boldo, Erva-cidreira…",
-                        isError = erroNome != null,
-                        supportingText = erroNome,
+                        isError = estado.erroNome != null,
+                        supportingText = estado.erroNome,
                     )
 
                     BioMapaTextField(
-                        value = localizacao,
-                        onValueChange = {
-                            localizacao = it
-                            localizacaoTocada = true
-                        },
+                        value = estado.localizacao,
+                        onValueChange = viewModel::alterarLocalizacao,
                         label = "Referência da localização (Ex: Perto da Biblioteca)",
                         placeholder = "Ex: Perto da Biblioteca",
                         leadingIcon = { Icon(Icons.Outlined.Place, contentDescription = null) },
                         singleLine = false,
                         maxLines = 3,
-                        isError = erroLocalizacao != null,
-                        supportingText = erroLocalizacao,
+                        isError = estado.erroLocalizacao != null,
+                        supportingText = estado.erroLocalizacao,
                     )
 
                     Column {
+                        val erroCoordenadas = estado.erroCoordenadas
                         RotuloDeCampo(texto = "Localização no mapa", erro = erroCoordenadas != null)
                         LocationPickerCard(
-                            selectedLatitude = selectedLatitude,
-                            selectedLongitude = selectedLongitude,
-                            onLocationSelected = { latitude, longitude ->
-                                selectedLatitude = latitude
-                                selectedLongitude = longitude
-                            },
+                            selectedLatitude = estado.latitude,
+                            selectedLongitude = estado.longitude,
+                            onLocationSelected = viewModel::escolherPosicao,
                             modifier = Modifier.fillMaxWidth().height(260.dp),
                             erro = erroCoordenadas != null,
                         )
@@ -179,26 +116,21 @@ fun CreatePlantScreen(
                     }
 
                     BioMapaTextField(
-                        value = propriedades,
-                        onValueChange = {
-                            propriedades = it
-                            propriedadesTocadas = true
-                        },
+                        value = estado.propriedades,
+                        onValueChange = viewModel::alterarPropriedades,
                         label = "Propriedades Médicas e Usos",
                         placeholder = "Ex: auxilia na digestão, calmante leve, anti-inflamatória…",
                         leadingIcon = { Icon(Icons.Outlined.Info, contentDescription = null) },
                         singleLine = false,
                         minLines = 4,
                         maxLines = 6,
-                        isError = erroPropriedades != null,
-                        supportingText = erroPropriedades,
+                        isError = estado.erroPropriedades != null,
+                        supportingText = estado.erroPropriedades,
                     )
                 }
             }
 
-            message?.let { texto ->
-                FaixaDeStatus(texto = texto.removePrefix("Erro: "), erro = texto.startsWith("Erro"))
-            }
+            estado.aviso?.let { texto -> FaixaDeStatus(texto = texto, erro = true) }
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -206,18 +138,18 @@ fun CreatePlantScreen(
             ) {
                 BotaoSecundario(
                     onClick = onBack,
-                    enabled = !isLoading,
+                    enabled = !estado.salvando,
                     modifier = Modifier.weight(1f),
                 ) {
                     ConteudoBotao("Cancelar")
                 }
 
                 BotaoPrincipal(
-                    onClick = salvar,
+                    onClick = viewModel::salvar,
                     modifier = Modifier.weight(1f),
-                    enabled = !isLoading && erros.valido,
+                    enabled = estado.podeSalvar,
                 ) {
-                    if (isLoading) {
+                    if (estado.salvando) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(22.dp),
                             strokeWidth = 2.5.dp,
@@ -263,8 +195,7 @@ fun CreatePlantScreenPreview() {
     BioMapaTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
             CreatePlantScreen(
-                plantaRepository = PlantaRepositoryPreview,
-                authRepository = AuthRepositoryPreview,
+                viewModel = remember { CadastroViewModel(PlantaRepositoryPreview, AuthRepositoryPreview) },
                 onPlantCreated = {},
                 onBack = {},
             )
