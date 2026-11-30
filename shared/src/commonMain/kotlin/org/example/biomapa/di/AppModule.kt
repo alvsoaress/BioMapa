@@ -30,12 +30,13 @@ fun dadosModule(pastaDeDados: String): Module =
     module {
         single { criarSupabaseClient() }
         single {
-            val supabase = get<SupabaseClient>()
+            // O cliente do Supabase só é buscado quando uma requisição precisa do token da sessão.
+            val escopo = this
             criarHttpClient(
                 motor = motorHttp(),
                 urlBase = BuildKonfig.SUPABASE_URL,
                 chave = BuildKonfig.SUPABASE_ANON_KEY,
-                tokenDaSessao = { supabase.auth.currentAccessTokenOrNull() },
+                tokenDaSessao = { escopo.get<SupabaseClient>().auth.currentAccessTokenOrNull() },
             )
         }
         single { PlantaApi(get()) }
