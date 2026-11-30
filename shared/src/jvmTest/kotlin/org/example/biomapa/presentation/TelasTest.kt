@@ -156,6 +156,32 @@ class TelasTest {
         }
 
     @Test
+    fun semSessaoOAppAbreNoLoginEEntrarLevaParaAHome() =
+        runComposeUiTest {
+            auth.logado = false
+            startKoin {
+                modules(
+                    module {
+                        single<PlantaRepository> { plantas }
+                        single<AuthRepository> { auth }
+                    },
+                    org.example.biomapa.di.apresentacaoModule,
+                )
+            }
+            try {
+                setContent { Box(modifier = Modifier.width(400.dp).fillMaxHeight()) { App() } }
+
+                onNodeWithContentDescription("E-mail acadêmico ou pessoal").performTextInput("teste@ufrn.edu.br")
+                onNodeWithContentDescription("Senha (mínimo 6 caracteres)").performTextInput("123456")
+                onNodeWithText("Entrar no BioMapa").performScrollTo().performClick()
+
+                onNodeWithText("Boldo").performScrollTo().assertExists()
+            } finally {
+                stopKoin()
+            }
+        }
+
+    @Test
     fun tocarNaPlantaDaHomeAbreODetalhe() =
         runComposeUiTest {
             startKoin {

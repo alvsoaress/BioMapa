@@ -63,7 +63,9 @@ SUPABASE_URL=https://<seu-projeto>.supabase.co
 SUPABASE_ANON_KEY=<chave anon pública do projeto>
 ```
 
-Os dois valores ficam no painel do Supabase, em *Project Settings → API*. O banco precisa da tabela `plantas`. A coluna de coordenadas está em [`supabase/migrations`](supabase/migrations).
+Os dois valores ficam no painel do Supabase, em *Project Settings → API*. O banco precisa da tabela `plantas`. A coluna de coordenadas e as regras de acesso (RLS) estão em [`supabase/migrations`](supabase/migrations); rode os arquivos no *SQL Editor*, em ordem.
+
+Para entrar no app, use uma conta criada pela própria tela de cadastro ou em *Authentication → Users → Add user*, marcando **Auto Confirm User**. Só quem está logado lê e cadastra plantas.
 
 Sem essas chaves, o app compila e abre, mas a Home mostra o estado de erro, já que não há servidor para chamar.
 

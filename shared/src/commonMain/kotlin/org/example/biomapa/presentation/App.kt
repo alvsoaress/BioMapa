@@ -70,9 +70,7 @@ import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
 import org.example.biomapa.domain.model.Planta
-import org.example.biomapa.domain.repository.AuthRepository
 import org.jetbrains.compose.ui.tooling.preview.Preview
-import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -95,7 +93,7 @@ enum class ThemeMode {
 }
 
 @Composable
-fun App(authRepository: AuthRepository = koinInject()) {
+fun App(sessaoViewModel: SessaoViewModel = koinViewModel()) {
     var themeMode by remember { mutableStateOf(ThemeMode.SYSTEM) }
 
     val isDarkTheme =
@@ -126,8 +124,19 @@ fun App(authRepository: AuthRepository = koinInject()) {
             }
 
             Box(modifier = Modifier.fillMaxSize()) {
-                // Lido uma vez: depois disso, quem decide a tela é a navegação.
-                val destinoInicial: Any = remember { if (authRepository.estaLogado()) HomeRoute else AuthRoute }
+                // Enquanto a sessão salva é restaurada, um indicador; depois, quem decide a tela é a navegação.
+                val sessao by sessaoViewModel.estado.collectAsStateWithLifecycle()
+                val destinoInicial: Any =
+                    when (sessao) {
+                        EstadoDaSessao.Verificando -> {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                IndicadorDeCarregamento(texto = "Abrindo o BioMapa")
+                            }
+                            return@Box
+                        }
+                        EstadoDaSessao.Logado -> HomeRoute
+                        EstadoDaSessao.Deslogado -> AuthRoute
+                    }
 
                 val navController = rememberNavController()
 

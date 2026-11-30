@@ -9,7 +9,7 @@ import org.example.biomapa.domain.repository.PlantaRepository
 internal const val PREVIEW_USER_ID = "preview"
 
 internal object AuthRepositoryPreview : AuthRepository {
-    override fun estaLogado() = true
+    override suspend fun estaLogado() = true
 
     override fun usuarioAtualId() = PREVIEW_USER_ID
 
