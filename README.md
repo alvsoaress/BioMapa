@@ -10,7 +10,7 @@ Projeto da disciplina de Sistemas Móveis (2026.2), em Kotlin Multiplatform com 
 | --- | --- | --- |
 | Sprint 0 | Proposta e apresentação do MVP | [Assistir no YouTube](https://youtu.be/i0fONSxesc8) |
 | Sprint 1 | Telas do MVP, navegação tipada, tema e CI | [Assistir no Google Drive](https://drive.google.com/file/d/1xZqimgUg3yWvKZNFqtcjXLqjiGIVT8Mo/view?usp=sharing) |
-| Sprint 2 | ViewModel, camadas, dados reais, modo offline e testes | _(link do vídeo aqui)_ |
+| Sprint 2 | ViewModel, camadas, dados reais, modo offline e testes | [Assistir no Youtube](https://youtu.be/qSSYAcATjvY)|
 
 ## O que já foi entregue
 
